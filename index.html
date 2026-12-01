@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FLOP Faucet Relay — uji satu klaim</title>
+<style>
+  body{font-family:system-ui,sans-serif;max-width:720px;margin:2em auto;padding:0 1em;line-height:1.5}
+  #status{font-size:1.25em;font-weight:700;border:2px solid #333;padding:.75em;margin:1em 0;white-space:pre-wrap}
+  #detail{white-space:pre-wrap;background:#f4f4f4;padding:.75em;overflow-wrap:anywhere}
+  code{overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<h1>FLOP Faucet Relay — uji satu klaim</h1>
+<p>Halaman ini mengirim SATU klaim faucet FLOP Testnet yang sudah ditandatangani
+(melalui <code>?claim=&lt;JSON&gt;</code>) ke
+<code>https://faucet.flop.network/v1/testnet/agent-claims</code> dengan
+<code>Content-Type: text/plain</code>, lalu menampilkan hasilnya.</p>
+<p><b>Keamanan:</b> halaman ini TIDAK memegang kunci apa pun. Klaim ditandatangani
+di server (VM) dengan keystore, dan hanya JSON bertanda tangan yang dibawa ke sini.
+Klaim sekali pakai dan terikat ke alamat penerima.</p>
+<h2>Status</h2>
+<div id="status">Memuat…</div>
+<h2>Detail</h2>
+<div id="detail">-</div>
+<h2>Catatan (status faucet sebelum/sesudah kirim)</h2>
+<div id="notes">-</div>
+<script>
+(function(){
+  var statusEl = document.getElementById('status');
+  var detailEl = document.getElementById('detail');
+  var notesEl = document.getElementById('notes');
+  function setStatus(t){ statusEl.textContent = t; }
+  function setDetail(t){ detailEl.textContent = t; }
+  function setNotes(t){ notesEl.textContent = t; }
+  var FAUCET = 'https://faucet.flop.network';
+  function limits(){
+    return fetch(FAUCET + '/limits').then(function(r){ return r.json(); })
+      .then(function(j){ return { status: j.faucet && j.faucet.status, pendingGrants: j.pendingGrants, remaining: j.faucet && j.faucet.dailyCap && j.faucet.dailyCap.remainingFlop }; })
+      .catch(function(e){ return { error: String(e) }; });
+  }
+  function main(){
+    var raw = new URLSearchParams(location.search).get('claim');
+    if(!raw){ setStatus('TIDAK ADA KLAIM: buka dengan ?claim=<JSON klaim bertanda tangan yang di-URL-encode>.'); return; }
+    var claim;
+    try{ claim = JSON.parse(decodeURIComponent(raw)); }
+    catch(e){ setStatus('KLAIM TIDAK VALID: ' + e.message); return; }
+    if(!claim.address || !claim.nonce || !claim.signature){ setStatus('KLAIM TIDAK LENGKAP: butuh address, nonce, signature.'); return; }
+    setStatus('Mengirim klaim untuk ' + claim.address + ' (nonce ' + claim.nonce + ')…');
+    setDetail('signature: ' + claim.signature.slice(0, 18) + '… (dipotong, total ' + claim.signature.length + ' karakter)');
+    limits().then(function(before){
+      setNotes('Faucet sebelum kirim: ' + JSON.stringify(before));
+      return fetch(FAUCET + '/v1/testnet/agent-claims', {
+        method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(claim)
+      }).then(function(res){
+        return res.text().then(function(text){
+          setStatus('RESPONS DITERIMA: HTTP ' + res.status);
+          setDetail(text);
+          return limits().then(function(after){
+            setNotes('Faucet sebelum kirim: ' + JSON.stringify(before) + '\nFaucet sesudah kirim: ' + JSON.stringify(after));
+          });
+        });
+      }).catch(function(e){
+        setStatus('RESPONS TIDAK BISA DIBACA (kemungkinan CORS — POST mungkin sudah terkirim; verifikasi via saldo on-chain): ' + e.message);
+        setDetail('Error: ' + e.message);
+        return limits().then(function(after){
+          setNotes('Faucet sebelum kirim: ' + JSON.stringify(before) + '\nFaucet sesudah kirim: ' + JSON.stringify(after));
+        });
+      });
+    });
+  }
+  main();
+})();
+</script>
+</body>
+</html>
