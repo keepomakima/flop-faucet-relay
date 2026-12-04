@@ -16,11 +16,13 @@
 <p>Halaman ini mengirim klaim faucet FLOP Testnet yang sudah ditandatangani
 (melalui <code>?claim=&lt;JSON&gt;</code>) ke
 <code>https://faucet.flop.network/v1/testnet/agent-claims</code> dengan
-<code>Content-Type: text/plain</code>, <b>diulang tiap 5 menit, maks 24 kali
+<code>Content-Type: application/json</code>, <b>diulang tiap 5 menit, maks 24 kali
 (~2 jam)</b> — mengikuti metode retry-loop toolkit qlueID, tapi klaim yang
 dikirim selalu klaim yang SAMA (satu nonce tetap, ditandatangani sekali di
-server). Respons tidak bisa dibaca dari halaman ini (CORS); sukses
-diverifikasi lewat saldo on-chain.</p>
+server). Respons faucet ditampilkan di bawah bila CORS mengizinkan
+(JSON, bukan text/plain — sesuai instruksi von 4 Des 23:46 WIB);
+bila preflight CORS gagal, klaim tidak terkirim. Sukses tetap diverifikasi
+lewat saldo on-chain.</p>
 <p><b>Keamanan:</b> halaman ini TIDAK memegang kunci apa pun. Klaim ditandatangani
 di server (VM) dengan keystore, dan hanya JSON bertanda tangan yang dibawa ke sini.
 Klaim terikat ke alamat penerima.</p>
@@ -60,14 +62,14 @@ Klaim terikat ke alamat penerima.</p>
     limits().then(function(before){
       setNotes('Faucet sebelum percobaan ' + n + ': ' + JSON.stringify(before));
       return fetch(FAUCET + '/v1/testnet/agent-claims', {
-        method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(claim)
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(claim)
       }).then(function(res){
         return res.text().then(function(text){
           setStatus('Percobaan ' + n + '/' + MAX_ATTEMPTS + ' — RESPONS DITERIMA: HTTP ' + res.status + ' jam ' + nowStr() + '. Percobaan berikut +5 mnt.');
           setDetail(text);
         });
       }).catch(function(e){
-        setStatus('Percobaan ' + n + '/' + MAX_ATTEMPTS + ' — terkirim (respons tidak bisa dibaca, kemungkinan CORS; verifikasi via saldo on-chain) jam ' + nowStr() + '. Percobaan berikut +5 mnt.');
+        setStatus('Percobaan ' + n + '/' + MAX_ATTEMPTS + ' — RESPONS TIDAK TERBACA (kemungkinan preflight CORS memblokir; klaim mungkin tidak terkirim — verifikasi via saldo on-chain) jam ' + nowStr() + '. Percobaan berikut +5 mnt.');
         setDetail('Error: ' + e.message);
       });
     });
